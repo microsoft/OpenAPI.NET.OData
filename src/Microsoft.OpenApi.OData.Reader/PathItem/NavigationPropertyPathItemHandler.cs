@@ -351,7 +351,7 @@ namespace Microsoft.OpenApi.OData.PathItem
                 settings.EnableKeyAsSegment = Context.KeyAsSegment;
                 foreach (var p in samePaths)
                 {
-                    array.Add(p.GetPathItemName(settings));
+                    array.Add((JsonNode)JsonValue.Create(p.GetPathItemName(settings)));
                 }
 
                 item.Extensions ??= new Dictionary<string, IOpenApiExtension>();
