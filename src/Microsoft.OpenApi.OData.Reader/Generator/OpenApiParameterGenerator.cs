@@ -392,7 +392,7 @@ namespace Microsoft.OpenApi.OData.Generator
             Utils.CheckArgumentNull(targetPath, nameof(targetPath));
             Utils.CheckArgumentNull(document, nameof(document));
 
-            IEdmTargetPath target = context.Model.GetTargetPath(targetPath);
+            IEdmVocabularyAnnotatable? target = context.GetAnnotationTarget(targetPath, CapabilitiesConstants.TopSupported);
             if (target == null)
                 return null;
 
@@ -434,7 +434,7 @@ namespace Microsoft.OpenApi.OData.Generator
             Utils.CheckArgumentNull(targetPath, nameof(targetPath));
             Utils.CheckArgumentNull(document, nameof(document));
 
-            IEdmTargetPath target = context.Model.GetTargetPath(targetPath);
+            IEdmVocabularyAnnotatable? target = context.GetAnnotationTarget(targetPath, CapabilitiesConstants.SkipSupported);
             if (target == null)
                 return null;
 
@@ -474,7 +474,7 @@ namespace Microsoft.OpenApi.OData.Generator
             Utils.CheckArgumentNull(targetPath, nameof(targetPath));
             Utils.CheckArgumentNull(document, nameof(document));
 
-            IEdmTargetPath target = context.Model.GetTargetPath(targetPath);
+            IEdmVocabularyAnnotatable? target = context.GetAnnotationTarget(targetPath, CapabilitiesConstants.SearchRestrictions);
             if (target == null)
                 return null;
 
@@ -515,7 +515,7 @@ namespace Microsoft.OpenApi.OData.Generator
             Utils.CheckArgumentNull(targetPath, nameof(targetPath));
             Utils.CheckArgumentNull(document, nameof(document));
 
-            IEdmTargetPath target = context.Model.GetTargetPath(targetPath);
+            IEdmVocabularyAnnotatable? target = context.GetAnnotationTarget(targetPath, CapabilitiesConstants.CountRestrictions);
             if (target == null)
                 return null;
 
@@ -555,11 +555,36 @@ namespace Microsoft.OpenApi.OData.Generator
             Utils.CheckArgumentNull(context, nameof(context));
             Utils.CheckArgumentNull(targetPath, nameof(targetPath));
 
-            IEdmTargetPath target = context.Model.GetTargetPath(targetPath);
+            IEdmVocabularyAnnotatable? target = context.GetAnnotationTarget(targetPath, CapabilitiesConstants.FilterRestrictions);
             if (target == null)
                 return null;
 
             return context.CreateFilter(target, document);
+        }
+
+        /// <summary>
+        /// Get the annotation target for a query option of an Edm target path: the target path itself when it is annotated
+        /// with the term, otherwise the element the path ends at (for example the entity set, the navigation property
+        /// or the complex property), so that an annotation applied to that element is not ignored.
+        /// </summary>
+        /// <param name="context">The OData context.</param>
+        /// <param name="targetPath">The string representation of the Edm target path.</param>
+        /// <param name="qualifiedName">The qualified name of the Capabilities term.</param>
+        /// <returns>The annotation target, or null if the target path cannot be resolved.</returns>
+        private static IEdmVocabularyAnnotatable? GetAnnotationTarget(this ODataContext context, string targetPath, string qualifiedName)
+        {
+            IEdmTargetPath target = context.Model.GetTargetPath(targetPath);
+            if (target == null)
+                return null;
+
+            if (context.Model.FindTerm(qualifiedName) is { } term
+                && !context.Model.FindVocabularyAnnotations<IEdmVocabularyAnnotation>(target, term).Any()
+                && target.Segments.LastOrDefault() is IEdmVocabularyAnnotatable element)
+            {
+                return element;
+            }
+
+            return target;
         }
 
         public static OpenApiParameter? CreateOrderBy(this ODataContext context, string targetPath, IEdmEntityType entityType)
