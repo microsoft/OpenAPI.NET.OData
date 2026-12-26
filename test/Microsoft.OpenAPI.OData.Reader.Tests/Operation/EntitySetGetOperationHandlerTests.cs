@@ -142,6 +142,48 @@ namespace Microsoft.OpenApi.OData.Operation.Tests
         }
 
         [Theory]
+        [InlineData(@"<Annotation Term=""Org.OData.Capabilities.V1.TopSupported"" Bool=""false"" />", "top")]
+        [InlineData(@"<Annotation Term=""Org.OData.Capabilities.V1.SkipSupported"" Bool=""false"" />", "skip")]
+        [InlineData(@"<Annotation Term=""Org.OData.Capabilities.V1.SearchRestrictions""><Record><PropertyValue Property=""Searchable"" Bool=""false"" /></Record></Annotation>", "search")]
+        [InlineData(@"<Annotation Term=""Org.OData.Capabilities.V1.FilterRestrictions""><Record><PropertyValue Property=""Filterable"" Bool=""false"" /></Record></Annotation>", "filter")]
+        [InlineData(@"<Annotation Term=""Org.OData.Capabilities.V1.CountRestrictions""><Record><PropertyValue Property=""Countable"" Bool=""false"" /></Record></Annotation>", "count")]
+        public void CreateEntitySetGetOperationOmitsParameterForRestrictionsAnnotatedInlineOnEntitySet(string annotation, string queryOption)
+        {
+            // Arrange
+            // The annotation targets the entity set itself rather than the target path NS.Default/Customers.
+            string modelText = $@"<edmx:Edmx Version=""4.0"" xmlns:edmx=""http://docs.oasis-open.org/odata/ns/edmx"">
+  <edmx:DataServices>
+    <Schema Namespace=""NS"" xmlns=""http://docs.oasis-open.org/odata/ns/edm"">
+      <EntityType Name=""Customer"">
+        <Key>
+          <PropertyRef Name=""ID"" />
+        </Key>
+        <Property Name=""ID"" Type=""Edm.Int32"" Nullable=""false"" />
+      </EntityType>
+      <EntityContainer Name=""Default"">
+        <EntitySet Name=""Customers"" EntityType=""NS.Customer"">
+          {annotation}
+        </EntitySet>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>";
+            Assert.True(CsdlReader.TryParse(XElement.Parse(modelText).CreateReader(), out IEdmModel model, out _));
+            ODataContext context = new ODataContext(model);
+            IEdmEntitySet customers = model.EntityContainer.FindEntitySet("Customers");
+            Assert.NotNull(customers); // guard
+            ODataPath path = new ODataPath(new ODataNavigationSourceSegment(customers));
+
+            // Act
+            var get = _operationHandler.CreateOperation(context, path);
+
+            // Assert
+            Assert.NotNull(get);
+            Assert.NotNull(get.Parameters);
+            Assert.DoesNotContain(queryOption, get.Parameters.OfType<OpenApiParameterReference>().Select(p => p.Reference?.Id));
+        }
+
+        [Theory]
         [InlineData(false, true)]
         [InlineData(false, false)]
         [InlineData(true, true)]
